@@ -1,0 +1,32 @@
+name: Actualizar Clima y Alertas AgroAlerta Majes
+
+on:
+  schedule:
+    - cron: '0 11 * * 1' # Todos los lunes a las 6:00 AM hora Perú (11:00 UTC)
+  workflow_dispatch: # Permite ejecutarlo manualmente desde GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar-datos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Ejecutar actualización de clima y datos.json
+        run: python actualizar.py
+
+      - name: Guardar cambios si hubo actualización
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add datos.json
+          git diff --staged --quiet || git commit -m "Actualizacion automatica de clima y alertas"
+          git push
