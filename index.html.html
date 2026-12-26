@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroAlerta Majes v2.0 — Alerta Anticipada de Precios, Clima y Enfermedades</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            agro: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-agro-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m0-14c-3.5 0-6 2.5-6 6 3.5 0 6-2.5 6-6zm0 4c3.5 0 6 2.5 6 6-3.5 0-6-2.5-6-6z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+              AgroAlerta Majes v2.0
+            </h1>
+            <span id="dataSourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Cargando datos...
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Sistema de Alerta Anticipada de Precios, Clima y Enfermedades
+          </p>
+        </div>
+      </div>
+
+      <!-- Leyenda rápida -->
+      <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Verde (0–39): Estable
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span> Amarillo (40–69): Alza probable
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span> Rojo (70–100): ¡Alerta Roja!
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. Panel de Clima en Vivo (Majes, Arequipa) -->
+    <section>
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+          <svg class="w-4 h-4 text-agro-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+          </svg>
+          Clima en Vivo · Majes, Arequipa
+        </h2>
+        <span id="weatherSourceText" class="text-xs text-slate-500">Fuente: Open-Meteo</span>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Temp Máx / Mín -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Temp. Máx / Mín</p>
+          <p id="climaTemp" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">-- / -- °C</p>
+          <p id="climaCalorFlag" class="text-[11px] font-medium text-emerald-600 mt-1">Sin anomalía de calor</p>
+        </div>
+
+        <!-- Lluvia 7 días -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Lluvia (próximos 7 días)</p>
+          <p id="climaLluvia" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">-- mm</p>
+          <p id="climaLluviaFlag" class="text-[11px] font-medium text-emerald-600 mt-1">Sin anomalía de lluvia</p>
+        </div>
+
+        <!-- Humedad Relativa -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Humedad relativa</p>
+          <p id="climaHumedad" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">--%</p>
+          <p class="text-[11px] text-slate-500 mt-1">Promedio semanal estimado</p>
+        </div>
+
+        <!-- Estado ENFEN y Última actualización -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Estado ENFEN</p>
+          <p id="climaEnfen" class="text-lg sm:text-xl font-extrabold text-agro-700 mt-1 truncate">Normal</p>
+          <p id="climaUpdated" class="text-[11px] text-slate-500 mt-1">Actualizado: --</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Barra de Controles / Simulador de Aviso Anticipado -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Motor de Aviso Anticipado (Siembra → Cosecha)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Calcula automáticamente el <strong class="text-slate-700">mes objetivo de cosecha</strong> sumando los días de cada cultivo a tu fecha de siembra.
+          </p>
+        </div>
+        <button id="btnReset" class="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">
+          Restablecer
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
+        <!-- Fecha de Siembra -->
+        <div class="lg:col-span-3">
+          <label for="sowDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Fecha de Siembra</label>
+          <input id="sowDateInput" type="date" value="2026-12-26" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-agro-500 focus:border-agro-500" />
+        </div>
+
+        <!-- Botones de Escenario Climático -->
+        <div class="lg:col-span-5">
+          <span class="block text-xs font-semibold text-slate-700 mb-1.5">Escenario Climático</span>
+          <div id="scenarioButtons" class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-scenario="normal" class="scenario-btn px-2 py-2 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-agro-700 shadow-sm">
+              Normal
+            </button>
+            <button type="button" data-scenario="elnino" class="scenario-btn px-2 py-2 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+              El Niño
+            </button>
+            <button type="button" data-scenario="sequia" class="scenario-btn px-2 py-2 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+              Sequía / Calor
+            </button>
+          </div>
+        </div>
+
+        <!-- Toggle Presencia de Enfermedades -->
+        <div class="lg:col-span-4">
+          <label class="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50/40 cursor-pointer transition">
+            <input id="chkDiseasePressure" type="checkbox" class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 border-slate-300" />
+            <span class="text-xs text-slate-700 leading-tight">
+              <strong class="block text-slate-900">Activar presión fitosanitaria alta</strong>
+              Suma riesgo por enfermedades / plagas
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Filtro rápido de cultivos -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+        <div class="inline-flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" data-filter="all" class="family-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm">
+            Todos (15)
+          </button>
+          <button type="button" data-filter="family" class="family-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+            Solo cultivos familiares (3)
+          </button>
+        </div>
+        <div id="scenarioHint" class="text-xs text-slate-500">
+          Escenario actual: <strong class="text-slate-700">Normal</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Top 3 Cultivos con Mayor Probabilidad de Disparo -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-900">
+          Top 3 Cultivos con Mayor Probabilidad de Disparo
+        </h2>
+        <span id="top3Meta" class="text-xs font-medium text-slate-500">Proyección desde siembra</span>
+      </div>
+      <div id="top3Container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Generado dinámicamente por JS -->
+      </div>
+    </section>
+
+    <!-- 4. Gráficos con Chart.js -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="mb-3">
+          <h3 class="text-sm font-bold text-slate-900">Estacionalidad de cosecha regional — Arequipa (%)</h3>
+          <p class="text-xs text-slate-500">Los puntos marcados muestran los meses de <strong class="text-slate-700">baja oferta (&le; 7.8%)</strong>, donde aumenta el riesgo de alza de precio.</p>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="seasonalityChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="mb-3">
+          <h3 class="text-sm font-bold text-slate-900">Siniestralidad histórica del SAC — Arequipa (2020–2026)</h3>
+          <p class="text-xs text-slate-500">Índice de siniestralidad (%). Destaca el pico extremo de <strong class="text-rose-600">296.87%</strong> en la campaña 2023–2024.</p>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="sacChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Tabla Completa y Filtrable de los 15 Cultivos -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Matriz de Alerta Anticipada — 15 Cultivos de Majes</h2>
+          <p class="text-xs text-slate-500">Haz clic en los encabezados de Precio o Puntaje para ordenar.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+            <input id="searchInput" type="text" placeholder="Buscar cultivo..." class="w-48 sm:w-56 rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-agro-500 focus:border-agro-500" />
+          </div>
+          <span id="tableCountBadge" class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">
+            15 cultivos
+          </span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse min-w-[900px]">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <th class="py-3.5 px-4 cursor-pointer hover:text-agro-700 select-none" data-sort="producto">Cultivo ↕</th>
+              <th class="py-3.5 px-4 cursor-pointer hover:text-agro-700 select-none text-right" data-sort="precio_base">Precio Base ↕</th>
+              <th class="py-3.5 px-4">Siembra hoy → Cosecha en</th>
+              <th class="py-3.5 px-4 cursor-pointer hover:text-agro-700 select-none" data-sort="score">Puntaje de Alerta ↕</th>
+              <th class="py-3.5 px-4">Riesgo</th>
+              <th class="py-3.5 px-4">Enfermedades clave</th>
+              <th class="py-3.5 px-4">Nota</th>
+            </tr>
+          </thead>
+          <tbody id="cropsTableBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Filas generadas por JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500">
+      <p>
+        <strong class="text-slate-700">AgroAlerta Majes v2.0:</strong> Diseñado para GitHub Pages. Intenta cargar <code class="bg-slate-100 px-1 rounded">datos.json</code> en vivo y utiliza respaldo local automático si no está disponible.
+      </p>
+      <span class="font-semibold text-agro-700">Majes, Arequipa · Perú</span>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. DATOS DE RESPALDO INTEGRADOS (FALLBACK_DATA)
+    // =========================================================================
+    const FALLBACK_DATA = {
+      ultima_actualizacion: "2026-12-26",
+      fuente_clima: "Open-Meteo (Majes, Arequipa: -16.36, -72.19)",
+      estado_enfen: "Normal",
+      clima_actual: {
+        temp_max_prom_c: 26.5,
+        temp_min_prom_c: 13.0,
+        lluvia_7d_mm: 0.4,
+        humedad_rel_pct: 52,
+        anomalia_lluvia: false,
+        anomalia_calor: false
+      },
+      siniestralidad_sac_arequipa: [
+        { campania: "2020-2021", indice: 0.0, ha_indemnizadas: 0.0 },
+        { campania: "2021-2022", indice: 24.96, ha_indemnizadas: 202.0 },
+        { campania: "2022-2023", indice: 30.15, ha_indemnizadas: 244.0 },
+        { campania: "2023-2024", indice: 296.87, ha_indemnizadas: 2458.58 },
+        { campania: "2024-2025", indice: 58.48, ha_indemnizadas: 594.35 },
+        { campania: "2025-2026", indice: 69.07, ha_indemnizadas: 707.59 }
+      ],
+      meses: ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"],
+      cultivos: [
+        { producto: "AJI PAPRIKA", categoria: "Ajíes", precio_base: 17.5, unidad: "KILOS", siembra_familia: false, dias_cosecha: 150, ciclo: "Medio (5 meses)", riesgo_calor: 15, riesgo_lluvia: 30, enfermedades: "Ácaros, trips, Oidium en humedad", nota_base: "Alto valor seco; fuerte en Majes/Arequipa", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "AJI PANCA", categoria: "Ajíes", precio_base: 17.38, unidad: "KILOS", siembra_familia: false, dias_cosecha: 150, ciclo: "Medio (5 meses)", riesgo_calor: 15, riesgo_lluvia: 30, enfermedades: "Phytophthora, trips, virus", nota_base: "Larga vida postcosecha en seco", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "AJI AMARILLO SECO", categoria: "Ajíes", precio_base: 14.9, unidad: "KILOS", siembra_familia: false, dias_cosecha: 135, ciclo: "Medio (4.5 meses)", riesgo_calor: 20, riesgo_lluvia: 25, enfermedades: "Mosca blanca, ácaros", nota_base: "Alta demanda nacional", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "OREGANO SECO", categoria: "Hierbas y Aromáticas", precio_base: 13.25, unidad: "KILOS", siembra_familia: false, dias_cosecha: 90, ciclo: "Corto (3 meses/corte)", riesgo_calor: 10, riesgo_lluvia: 25, enfermedades: "Roya y pudrición radicular por exceso de agua", nota_base: "Almacenable, cortes periódicos", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "FRESA ROJA", categoria: "Frutas", precio_base: 13.0, unidad: "KILOS", siembra_familia: false, dias_cosecha: 75, ciclo: "Corto (2.5 meses)", riesgo_calor: 35, riesgo_lluvia: 40, enfermedades: "Botrytis (moho gris), arañita roja", nota_base: "Muy perecible; sensible a calor extremo", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "JOLANTAU", categoria: "Menestras y Granos", precio_base: 10.25, unidad: "KILOS", siembra_familia: false, dias_cosecha: 75, ciclo: "Corto (2.5 meses)", riesgo_calor: 30, riesgo_lluvia: 25, enfermedades: "Oidium, chupadera fungosa", nota_base: "Retorno rápido en 2.5 meses", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "AJO MORADO", categoria: "Ajos y Cebollas", precio_base: 9.13, unidad: "KILOS", siembra_familia: false, dias_cosecha: 150, ciclo: "Medio (5 meses)", riesgo_calor: 20, riesgo_lluvia: 35, enfermedades: "Botrytis, roya, nematodos", nota_base: "Baja cosecha regional en Mar-May", estacionalidad_cosecha_pct: [7.7,6.3,4.4,3.9,4.5,5.5,8.1,9.8,10.9,12.2,14.4,12.3] },
+        { producto: "AJO PELADO", categoria: "Ajos y Cebollas", precio_base: 10.13, unidad: "KILOS", siembra_familia: false, dias_cosecha: 150, ciclo: "Medio (5 meses)", riesgo_calor: 20, riesgo_lluvia: 35, enfermedades: "Botrytis, roya, nematodos", nota_base: "Valor agregado; buena conservación", estacionalidad_cosecha_pct: [7.7,6.3,4.4,3.9,4.5,5.5,8.1,9.8,10.9,12.2,14.4,12.3] },
+        { producto: "CEBOLLA ROJA", categoria: "Ajos y Cebollas", precio_base: 3.03, unidad: "KILOS", siembra_familia: true, dias_cosecha: 120, ciclo: "Medio (4 meses)", riesgo_calor: 25, riesgo_lluvia: 40, enfermedades: "Mildiu (Peronospora), Stemphylium, trips", nota_base: "Cultivo familiar actual en Majes", estacionalidad_cosecha_pct: [9.2,8.3,8.2,8.1,8.2,8.5,9.6,8.6,7.7,8.0,7.7,7.9] },
+        { producto: "UVA RED GLOBE", categoria: "Frutas", precio_base: 3.05, unidad: "KILOS", siembra_familia: true, dias_cosecha: 120, ciclo: "Permanente (brote a cosecha)", riesgo_calor: 20, riesgo_lluvia: 35, enfermedades: "Oidium, Botrytis en racimo", nota_base: "Cultivo familiar actual en Majes", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "TOMATE KATIA", categoria: "Tomate", precio_base: 96.25, unidad: "CAJON", siembra_familia: true, dias_cosecha: 90, ciclo: "Corto-Medio (3 meses)", riesgo_calor: 30, riesgo_lluvia: 45, enfermedades: "Rancha (Phytophthora), Tuta absoluta, virus", nota_base: "Cultivo familiar actual (cotizado en cajón)", estacionalidad_cosecha_pct: [6.9,8.2,7.6,8.6,7.7,9.2,8.2,9.0,9.3,8.9,7.8,8.6] },
+        { producto: "ARANDANOS", categoria: "Frutas", precio_base: 25.25, unidad: "KILOS", siembra_familia: false, dias_cosecha: 180, ciclo: "Permanente (6+ meses)", riesgo_calor: 20, riesgo_lluvia: 20, enfermedades: "Botrytis, antracnosis", nota_base: "Alta inversión inicial", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "ACEITUNA", categoria: "Frutas / Otros", precio_base: 22.0, unidad: "KILOS", siembra_familia: false, dias_cosecha: 180, ciclo: "Permanente", riesgo_calor: 10, riesgo_lluvia: 15, enfermedades: "Mosca del olivo, queresas", nota_base: "Resistente a sequía", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "GRANADA", categoria: "Frutas", precio_base: 19.75, unidad: "KILOS", siembra_familia: false, dias_cosecha: 160, ciclo: "Permanente", riesgo_calor: 10, riesgo_lluvia: 20, enfermedades: "Alternaria, pudrición de fruto", nota_base: "Tolerante a estrés hídrico", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] },
+        { producto: "MANZANA C. VERDE", categoria: "Frutas", precio_base: 10.5, unidad: "KILOS", siembra_familia: false, dias_cosecha: 160, ciclo: "Permanente", riesgo_calor: 25, riesgo_lluvia: 20, enfermedades: "Oidium, polilla del manzano", nota_base: "Frutal tradicional de Arequipa", estacionalidad_cosecha_pct: [8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3,8.3] }
+      ]
+    };
+
+    // Estado global
+    let appData = FALLBACK_DATA;
+    let currentScenario = 'normal';
+    let familyFilter = 'all'; // 'all' | 'family'
+    let sortField = 'score';
+    let sortAsc = false;
+    let seasonalityChartInstance = null;
+    let sacChartInstance = null;
+
+    // =========================================================================
+    // 2. CARGA DINÁMICA DE datos.json CON RESPALDO INTEGRADO
+    // =========================================================================
+    async function loadData() {
+      const badge = document.getElementById('dataSourceBadge');
+      try {
+        const res = await fetch('datos.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        appData = json;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> En vivo: datos.json';
+      } catch (err) {
+        appData = FALLBACK_DATA;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Modo local (respaldo)';
+      }
+
+      renderWeatherPanel();
+      initCharts();
+      renderApp();
+    }
+
+    function renderWeatherPanel() {
+      const c = appData.clima_actual;
+      document.getElementById('weatherSourceText').textContent = `Fuente: ${appData.fuente_clima}`;
+      document.getElementById('climaTemp').textContent = `${c.temp_max_prom_c.toFixed(1)}° / ${c.temp_min_prom_c.toFixed(1)}°C`;
+      document.getElementById('climaCalorFlag').textContent = c.anomalia_calor ? 'Alerta: calor elevado' : 'Sin anomalía de calor';
+      document.getElementById('climaCalorFlag').className = `text-[11px] font-medium mt-1 ${c.anomalia_calor ? 'text-rose-600' : 'text-emerald-600'}`;
+
+      document.getElementById('climaLluvia').textContent = `${c.lluvia_7d_mm.toFixed(1)} mm`;
+      document.getElementById('climaLluviaFlag').textContent = c.anomalia_lluvia ? 'Alerta: lluvia anómala' : 'Sin anomalía de lluvia';
+      document.getElementById('climaLluviaFlag').className = `text-[11px] font-medium mt-1 ${c.anomalia_lluvia ? 'text-amber-600' : 'text-emerald-600'}`;
+
+      document.getElementById('climaHumedad').textContent = `${c.humedad_rel_pct}%`;
+      document.getElementById('climaEnfen').textContent = appData.estado_enfen;
+      document.getElementById('climaUpdated').textContent = `Actualizado: ${appData.ultima_actualizacion}`;
+    }
+
+    // =========================================================================
+    // 3. MOTOR DE "AVISO ANTICIPADO" (Fecha de Siembra + Días a Cosecha)
+    // =========================================================================
+    function addDaysToDate(dateStr, days) {
+      const parts = dateStr.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function evaluateCrop(crop) {
+      const sowDateVal = document.getElementById('sowDateInput').value || '2026-12-26';
+      const diseaseActive = document.getElementById('chkDiseasePressure').checked;
+      const harvestDate = addDaysToDate(sowDateVal, crop.dias_cosecha);
+      const harvestMonthIdx = harvestDate.getMonth();
+      const harvestMonthName = appData.meses[harvestMonthIdx];
+      const harvestYear = harvestDate.getFullYear();
+
+      // 1. Escasez estacional en el mes futuro de cosecha (0 a 35 pts)
+      const pctOferta = crop.estacionalidad_cosecha_pct[harvestMonthIdx] ?? 8.3;
+      let scarcityPts = 0;
+      let scarcityReason = `oferta normal en ${harvestMonthName} (${pctOferta}%)`;
+      if (pctOferta <= 5.0) {
+        scarcityPts = 32;
+        scarcityReason = `baja cosecha proyectada en ${harvestMonthName} (${pctOferta}%)`;
+      } else if (pctOferta <= 7.8) {
+        scarcityPts = 22;
+        scarcityReason = `oferta ajustada en ${harvestMonthName} (${pctOferta}%)`;
+      } else if (pctOferta <= 8.5) {
+        scarcityPts = 12;
+      } else {
+        scarcityPts = 4;
+        scarcityReason = `alta oferta proyectada en ${harvestMonthName} (${pctOferta}%)`;
+      }
+
+      // 2. Impacto climático según escenario o anomalías reales
+      const c = appData.clima_actual;
+      let climatePts = 0;
+      let climateReason = '';
+      if (currentScenario === 'elnino') {
+        climatePts = Math.round(crop.riesgo_lluvia * 0.9 + crop.riesgo_calor * 0.5);
+        climateReason = 'El Niño (lluvias + calor)';
+      } else if (currentScenario === 'sequia') {
+        climatePts = Math.round(crop.riesgo_calor * 1.15);
+        climateReason = 'sequía y calor extremo';
+      } else {
+        // En escenario normal, sumar solo si hay anomalías en el clima actual
+        if (c.anomalia_lluvia) climatePts += Math.round(crop.riesgo_lluvia * 0.5);
+        if (c.anomalia_calor) climatePts += Math.round(crop.riesgo_calor * 0.5);
+        if (climatePts === 0) climatePts = Math.round((crop.riesgo_calor + crop.riesgo_lluvia) * 0.15);
+        climateReason = c.anomalia_lluvia || c.anomalia_calor ? 'anomalía climática activa' : 'clima normal';
+      }
+
+      // 3. Presión fitosanitaria (enfermedades / plagas)
+      let diseasePts = 0;
+      if (diseaseActive) {
+        diseasePts = Math.round(Math.max(crop.riesgo_lluvia, crop.riesgo_calor) * 0.65);
+      }
+
+      const score = Math.max(0, Math.min(100, scarcityPts + climatePts + diseasePts));
+
+      let status = 'Estable';
+      let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      let barClass = 'bg-emerald-500';
+      if (score >= 70) {
+        status = '¡Alerta Roja!';
+        badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+        barClass = 'bg-rose-500';
+      } else if (score >= 40) {
+        status = 'Alza probable';
+        badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+        barClass = 'bg-amber-500';
+      }
+
+      const reasons = [scarcityReason, `impacto de ${climateReason}`];
+      if (diseaseActive) reasons.push('alta presión fitosanitaria');
+
+      return {
+        ...crop,
+        score,
+        status,
+        badgeClass,
+        barClass,
+        harvestLabel: `${harvestMonthName} ${harvestYear}`,
+        harvestMonthName,
+        pctOferta,
+        explanation: reasons.join(' + ')
+      };
+    }
+
+    // =========================================================================
+    // 4. RENDERIZADO DE TOP 3 Y TABLA
+    // =========================================================================
+    function formatPrice(price, unit) {
+      const unitText = unit === 'CAJON' ? '/cajón' : '/kg';
+      return `S/ ${price.toFixed(2)}${unitText}`;
+    }
+
+    function renderApp() {
+      const evaluated = appData.cultivos.map(evaluateCrop);
+
+      // Filtro familiar y buscador
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = evaluated.filter(c => {
+        if (familyFilter === 'family' && !c.siembra_familia) return false;
+        if (query && !c.producto.toLowerCase().includes(query) && !c.categoria.toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      // Top 3 global (del subconjunto filtrado o de todos si está vacío)
+      const topSource = filtered.length > 0 ? filtered : evaluated;
+      const top3 = [...topSource].sort((a, b) => b.score - a.score).slice(0, 3);
+      const sowDateVal = document.getElementById('sowDateInput').value || '2026-12-26';
+      document.getElementById('top3Meta').textContent = `Siembra: ${sowDateVal}`;
+
+      document.getElementById('top3Container').innerHTML = top3.map((c, i) => `
+        <div class="bg-white rounded-2xl border ${c.score >= 70 ? 'border-rose-200 ring-1 ring-rose-100' : c.score >= 40 ? 'border-amber-200' : 'border-emerald-200'} p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Top #${i + 1}</span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${c.badgeClass}">
+                ${c.status}
+              </span>
+            </div>
+            <h3 class="text-base font-extrabold text-slate-900 flex flex-wrap items-center gap-1.5">
+              ${c.producto}
+              ${c.siembra_familia ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-agro-50 text-agro-700 border border-agro-200">Familia</span>' : ''}
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Base Majes: <strong class="text-slate-800">${formatPrice(c.precio_base, c.unidad)}</strong>
+            </p>
+            <div class="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+              <svg class="w-3.5 h-3.5 text-agro-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span><strong>${c.dias_cosecha} días</strong> &rarr; Cosecha: <strong>${c.harvestLabel}</strong></span>
+            </div>
+            <p class="text-xs text-slate-600 mt-3 leading-relaxed">
+              <strong class="text-slate-800">Motivo:</strong> ${c.explanation}.
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between text-xs font-bold mb-1">
+              <span class="text-slate-600">Puntaje de Alerta</span>
+              <span class="text-slate-900">${c.score} / 100</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+              <div class="${c.barClass} h-2.5 rounded-full transition-all duration-300" style="width: ${c.score}%"></div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Ordenar tabla
+      filtered.sort((a, b) => {
+        const va = a[sortField];
+        const vb = b[sortField];
+        if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+
+      document.getElementById('tableCountBadge').textContent = `${filtered.length} cultivo${filtered.length === 1 ? '' : 's'}`;
+
+      const tbody = document.getElementById('cropsTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-sm text-slate-500">No hay cultivos que coincidan con tu búsqueda.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(c => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
+            ${c.producto}
+            ${c.siembra_familia ? '<span class="ml-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-agro-50 text-agro-700 border border-agro-200">Familia</span>' : ''}
+            <span class="block text-[11px] font-normal text-slate-400">${c.categoria}</span>
+          </td>
+          <td class="py-3.5 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">
+            ${formatPrice(c.precio_base, c.unidad)}
+          </td>
+          <td class="py-3.5 px-4 text-xs text-slate-700 whitespace-nowrap">
+            <strong class="text-slate-900">${c.harvestLabel}</strong>
+            <span class="block text-[11px] text-slate-400">${c.dias_cosecha} días · ${c.ciclo}</span>
+          </td>
+          <td class="py-3.5 px-4 min-w-[140px]">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="${c.barClass} h-2 rounded-full transition-all duration-300" style="width: ${c.score}%"></div>
+              </div>
+              <span class="text-xs font-bold text-slate-900 w-7 text-right">${c.score}</span>
+            </div>
+          </td>
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${c.badgeClass}">
+              ${c.status}
+            </span>
+          </td>
+          <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[190px]">${c.enfermedades}</td>
+          <td class="py-3.5 px-4 text-xs text-slate-500 max-w-[200px]">${c.nota_base}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 5. GRÁFICOS CON CHART.JS
+    // =========================================================================
+    function initCharts() {
+      const ajo = appData.cultivos.find(c => c.producto === 'AJO MORADO');
+      const cebolla = appData.cultivos.find(c => c.producto === 'CEBOLLA ROJA');
+      const tomate = appData.cultivos.find(c => c.producto === 'TOMATE KATIA');
+
+      // Gráfico 1: Estacionalidad
+      const ctxSeason = document.getElementById('seasonalityChart').getContext('2d');
+      if (seasonalityChartInstance) seasonalityChartInstance.destroy();
+      seasonalityChartInstance = new Chart(ctxSeason, {
+        type: 'line',
+        data: {
+          labels: appData.meses,
+          datasets: [
+            {
+              label: 'Ajo',
+              data: ajo.estacionalidad_cosecha_pct,
+              borderColor: '#059669',
+              backgroundColor: '#059669',
+              pointRadius: ajo.estacionalidad_cosecha_pct.map(v => v <= 6.5 ? 6 : 3),
+              pointBackgroundColor: ajo.estacionalidad_cosecha_pct.map(v => v <= 6.5 ? '#e11d48' : '#059669'),
+              borderWidth: 2.5,
+              tension: 0.35
+            },
+            {
+              label: 'Cebolla',
+              data: cebolla.estacionalidad_cosecha_pct,
+              borderColor: '#f59e0b',
+              backgroundColor: '#f59e0b',
+              pointRadius: cebolla.estacionalidad_cosecha_pct.map(v => v <= 7.8 ? 5 : 3),
+              borderWidth: 2,
+              tension: 0.35
+            },
+            {
+              label: 'Tomate',
+              data: tomate.estacionalidad_cosecha_pct,
+              borderColor: '#6366f1',
+              backgroundColor: '#6366f1',
+              pointRadius: tomate.estacionalidad_cosecha_pct.map(v => v <= 7.8 ? 5 : 3),
+              borderWidth: 2,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}%${ctx.parsed.y <= 7.8 ? ' (Baja oferta)' : ''}`
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: '% cosecha anual', font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Gráfico 2: Siniestralidad SAC
+      const sac = appData.siniestralidad_sac_arequipa;
+      const ctxSac = document.getElementById('sacChart').getContext('2d');
+      if (sacChartInstance) sacChartInstance.destroy();
+      sacChartInstance = new Chart(ctxSac, {
+        type: 'bar',
+        data: {
+          labels: sac.map(d => d.campania),
+          datasets: [{
+            label: 'Siniestralidad (%)',
+            data: sac.map(d => d.indice),
+            backgroundColor: sac.map(d => d.indice >= 200 ? '#e11d48' : d.indice >= 50 ? '#f59e0b' : '#10b981'),
+            borderRadius: 8,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const row = sac[ctx.dataIndex];
+                  return [
+                    `Índice: ${row.indice.toFixed(2)}%`,
+                    `Indemnizado: ${row.ha_indemnizadas.toLocaleString('es-PE')} ha`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Índice (%)', font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. EVENTOS E INTERACCIÓN
+    // =========================================================================
+    document.getElementById('sowDateInput').addEventListener('change', renderApp);
+    document.getElementById('chkDiseasePressure').addEventListener('change', renderApp);
+    document.getElementById('searchInput').addEventListener('input', renderApp);
+
+    document.querySelectorAll('.scenario-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentScenario = btn.dataset.scenario;
+        document.querySelectorAll('.scenario-btn').forEach(b => {
+          b.className = 'scenario-btn px-2 py-2 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+        });
+        btn.className = 'scenario-btn px-2 py-2 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-agro-700 shadow-sm';
+        const labels = { normal: 'Normal', elnino: 'Alerta El Niño (Lluvias + Calor)', sequia: 'Sequía / Calor Extremo' };
+        document.getElementById('scenarioHint').innerHTML = `Escenario actual: <strong class="text-slate-700">${labels[currentScenario]}</strong>`;
+        renderApp();
+      });
+    });
+
+    document.querySelectorAll('.family-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        familyFilter = btn.dataset.filter;
+        document.querySelectorAll('.family-btn').forEach(b => {
+          b.className = 'family-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+        });
+        btn.className = 'family-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm';
+        renderApp();
+      });
+    });
+
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const field = th.dataset.sort;
+        if (sortField === field) {
+          sortAsc = !sortAsc;
+        } else {
+          sortField = field;
+          sortAsc = field === 'producto';
+        }
+        renderApp();
+      });
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      document.getElementById('sowDateInput').value = '2026-12-26';
+      document.getElementById('chkDiseasePressure').checked = false;
+      document.getElementById('searchInput').value = '';
+      currentScenario = 'normal';
+      familyFilter = 'all';
+      sortField = 'score';
+      sortAsc = false;
+      document.querySelector('.scenario-btn[data-scenario="normal"]').click();
+      document.querySelector('.family-btn[data-filter="all"]').click();
+    });
+
+    window.addEventListener('DOMContentLoaded', loadData);
+  </script>
+</body>
+</html>
