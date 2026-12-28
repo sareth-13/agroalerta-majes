@@ -1,12 +1,12 @@
 {
-  "ultima_actualizacion": "2026-12-26",
+  "ultima_actualizacion": "2026-12-28",
   "fuente_clima": "Open-Meteo (Majes, Arequipa: -16.36, -72.19)",
   "estado_enfen": "Normal",
   "clima_actual": {
-    "temp_max_prom_c": 26.5,
-    "temp_min_prom_c": 13.0,
-    "lluvia_7d_mm": 0.4,
-    "humedad_rel_pct": 52,
+    "temp_max_prom_c": 27.4,
+    "temp_min_prom_c": 17.2,
+    "lluvia_7d_mm": 6.6,
+    "humedad_rel_pct": 78,
     "anomalia_lluvia": false,
     "anomalia_calor": false
   },
